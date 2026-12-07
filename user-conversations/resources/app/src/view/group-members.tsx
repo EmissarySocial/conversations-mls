@@ -40,7 +40,7 @@ export class GroupMembers {
 						{(group.stateId === "CLOSED") ? null :
 							<div role="link" tabIndex="0" class="flex-row" onclick={() => { vnode.attrs.controller.modal_addGroupMember(); }} onkeypress={synthClick}>
 								<div>
-									<span class="circle width-48 flex-center text-white text-xl margin-none" style="background-color:var(--focus-color)"><i class="bi bi-plus"></i></span>
+									<span class="circle width-48 flex-center text-xl margin-none" style="background-color:var(--focus-color); color:var(--button-primary-color)"><i class="bi bi-plus"></i></span>
 								</div>
 								<div class="flex-grow padding-left-sm">
 									<div class="bold">Add People</div>

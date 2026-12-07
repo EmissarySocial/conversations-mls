@@ -1,7 +1,7 @@
 import m, { type Vnode } from "mithril"
 
 import { ViewController } from "./controller"
-import { groupColor } from "../model/group"
+import { groupAccentStyle } from "../model/group"
 import { GroupMenu } from "./widget-groupMenu"
 import { isNarrow } from "./responsive"
 import { synthClick } from "./utils"
@@ -33,7 +33,7 @@ export class GroupFrame {
 		const groupName = group.name || group.defaultName || "Messages"
 
 		return (
-			<div id="conversation-details" style={{ "--focus-color": groupColor(group) }}>
+			<div id="conversation-details" style={groupAccentStyle(group)}>
 				<div id="conversation-header" class="flex-row flex-align-center">
 					{isNarrow() &&
 						<div class="clickable margin-right-sm" role="button" tabindex="0" title="Back to conversations" aria-label="Back to conversations" onclick={() => { controller.page_index(); }} onkeypress={synthClick}>

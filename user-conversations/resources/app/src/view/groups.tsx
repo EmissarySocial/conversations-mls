@@ -1,6 +1,6 @@
 import m from "mithril"
 import { ViewController } from "./controller"
-import { groupIsEncrypted, groupColor, type Group } from "../model/group"
+import { groupIsEncrypted, groupColor, groupTextColor, type Group } from "../model/group"
 import { synthClick } from "./utils"
 import { FilterMenu } from "./widget-filterMenu"
 
@@ -39,7 +39,7 @@ export class Groups {
 
 						return (
 							<div key={group.id} class={cssClass} role="button" tabIndex="0" onclick={() => { controller.selectGroup(group.id); }} onkeypress={synthClick}>
-								<div class="width-48 circle flex-center" style={`color:var(--white); background-color:${groupColor(group)}`}>
+								<div class="width-48 circle flex-center" style={`color:${groupTextColor(group)}; background-color:${groupColor(group)}`}>
 									{this.groupIcon(group)}
 								</div>
 								<div class="flex-row flex-grow nowrap pos-relative group-list-item-body">
@@ -108,11 +108,11 @@ export class Groups {
 			return null
 		}
 
-		// Encrypted groups use the blue accent; plaintext groups use the gold
-		// unencrypted accent (#F2C94C), matching the rest of the app.
-		const color = groupIsEncrypted(group) ? "var(--blue50)" : "#F2C94C"
+		// Encrypted groups get the blue accent and plaintext groups the gold one;
+		// the stylesheet holds both colors so dark mode can adjust them.
+		const encryptedClass = groupIsEncrypted(group) ? " encrypted" : ""
 
-		return <div class="text-xs group-list-item-unread" style={`color:${color};`}>
+		return <div class={"text-xs group-list-item-unread" + encryptedClass}>
 			<i class="bi bi-circle-fill"></i>
 		</div>
 	}

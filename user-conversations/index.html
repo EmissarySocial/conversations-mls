@@ -11,11 +11,25 @@
 			</div>
 		</div>
 
+	{{- else if not .UserCanFederate -}}
+
+		<!-- A hidden profile cannot hold conversations, so it is told its next step instead -->
+		<div class="pos-absolute-four-corners flex-center">
+			<div class="card padding width-480 align-center">
+				<div class="bold">Your profile is hidden</div>
+				<div class="margin-vertical-sm">
+					Hidden profiles are not part of the social web, so you cannot hold conversations yet.
+					Make your profile public to start.
+				</div>
+				<a href="/@me/settings/visibility" class="button primary turboclick margin-top">Make My Profile Public</a>
+			</div>
+		</div>
+
 	{{- else -}}
 
-		<link rel="stylesheet" href="/.templates/user-conversations/stylesheet?v=20260621-34">
+		<link rel="stylesheet" href="/.templates/user-conversations/stylesheet?v=20261205-3">
 		<div id="mls" class="width-100% flex-row" data-actor-id="{{.ActorURL}}"></div>
-		<script src="/.templates/user-conversations/resources/app/dist/app.js?v=20260621-34"></script>
+		<script src="/.templates/user-conversations/resources/app/dist/app.js?v=20261205-3"></script>
 
 	{{- end -}}
 

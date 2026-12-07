@@ -4,7 +4,7 @@ import { ViewController } from "./controller"
 import { Modal } from "./modal"
 import { ActorSearch } from "./widget-actorSearch"
 import { Actor } from "../as/actor"
-import { groupIsEncrypted, groupColor } from "../model/group"
+import { groupIsEncrypted, groupAccentStyle } from "../model/group"
 
 type AddGroupMemberVnode = Vnode<AddGroupMemberAttrs, AddGroupMemberState>
 
@@ -32,7 +32,7 @@ export class AddGroupMember {
 
 		return (
 			<Modal close={vnode.attrs.close}>
-				<form onsubmit={(event: SubmitEvent) => this.onsubmit(event, vnode)} style={{ "--focus-color": groupColor(group) }}>
+				<form onsubmit={(event: SubmitEvent) => this.onsubmit(event, vnode)} style={groupAccentStyle(group)}>
 					<div class="layout layout-vertical">
 						<div class="layout-title">
 							<i class="bi bi-plus"></i> Add People

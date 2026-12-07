@@ -59,12 +59,52 @@
 		flex-grow:1;
 		flex-direction:column;
 		height:100%;
-		background-color:var(--gray09);
+		background-color:var(--gray10);
 
 		#conversation-header {
 			padding: calc(var(--rhythm) * 2);
 			border-bottom: 1px solid var(--gray20);
-			background-color: var(--white);
+			background-color: var(--page-background);
+
+			/* The header tabs set every property a theme's [role=tab] rules touch, so hover
+			   cannot resize or recolor them in any theme (see AGENTS.md) */
+			[role="tablist"] {
+				margin: 0;
+				padding: 0;
+				border: none;
+				border-radius: 0;
+				background-color: transparent;
+				white-space: normal;
+				overflow: visible;
+				line-height: 1em;
+			}
+
+			[role="tablist"] > [role="tab"] {
+				display: inline-block;
+				margin: 0;
+				padding: 8px 16px;
+				border: none;
+				border-bottom: solid 3px transparent;
+				border-radius: 0;
+				background-color: transparent;
+				color: var(--gray80);
+				font-size: 1rem;
+				cursor: pointer;
+
+				&:not([aria-selected="true"]):hover {
+					color: var(--gray100);
+				}
+
+				/* Narrower padding plus side margins give the selected tab the same footprint */
+				&[aria-selected="true"] {
+					margin: 0 8px;
+					padding: 8px;
+					border-bottom-color: var(--focus-color);
+					color: var(--gray100);
+					font-weight: 500;
+					cursor: default;
+				}
+			}
 		}
 
 		#conversation-messages {
@@ -132,6 +172,7 @@
 
 					justify-content:flex-end;
 
+					/* The gold stays this bright in dark mode for now; a darker dark-mode gold is still open (Ben, 2026-12-05) */
 					.bubble {
 						background-color: #F8D97A;
 						border-color: #F8D97A;
@@ -164,8 +205,9 @@
 						a, button {
 							color:inherit;
 
+							/* A tint of the text color, so hover darkens in light mode and lightens in dark mode */
 							&:hover {
-								background-color:rgba(0,0,0,0.1);
+								background-color:color-mix(in srgb, currentColor 10%, transparent);
 							}
 
 							&.selected {
@@ -248,7 +290,7 @@
 .is-mobile #conversations #app-sidebar {
 	width: 100%;
 	max-width: none;
-	background-color: var(--white);
+	background-color: var(--page-background);
 }
 
 #reply-panel {
@@ -260,8 +302,8 @@
 	line-height:1em;
 	font-size:16px;
 	height:32px;
-	background-color:var(--gray50);
-	color:var(--white);
+	background-color:var(--gray20);
+	color:var(--gray100);
 	margin-bottom:4px;
 	overflow:hidden;
 }
@@ -309,7 +351,7 @@
 	padding: 0;
 	border-radius: 50%;
 	border: solid 1px var(--gray30);
-	background-color: var(--white);
+	background-color: var(--page-background);
 	color: var(--gray70);
 	cursor: pointer;
 }
@@ -318,18 +360,18 @@
 	background-color: var(--gray10);
 }
 
-/* A primary (blue) variant of the round pop-up/icon button. Re-declares the
-   primary colors here so they win over `.popup-button`'s own white background
-   regardless of stylesheet load order. */
+/* A primary (blue) variant of the round pop-up/icon button. It reads the theme's
+   primary-button tokens, not --focus-color, which qwerty-theme lightens to
+   --blue80 in dark mode, so it matches the theme's other primary buttons. */
 .popup-button.primary {
-	background-color: var(--focus-color);
-	border-color: var(--focus-color);
+	background-color: var(--button-primary-background);
+	border-color: var(--button-primary-background);
 	color: var(--button-primary-color);
 }
 
 .popup-button.primary:hover {
-	background-color: color-mix(in srgb, var(--focus-color), black 12%);
-	border-color: color-mix(in srgb, var(--focus-color), black 12%);
+	background-color: var(--button-primary-background-hover);
+	border-color: var(--button-primary-background-hover);
 	color: var(--button-primary-color-hover);
 }
 
@@ -359,7 +401,7 @@
 	z-index: 100;
 	min-width: 200px;
 	padding: 0;
-	background-color: var(--white);
+	background-color: var(--page-background);
 	border: 1px solid var(--gray20);
 	border-radius: calc(var(--rhythm) * 1.5);
 	box-shadow: 0 calc(var(--rhythm) * 0.5) calc(var(--rhythm) * 2) rgba(0, 0, 0, 0.18);
@@ -397,7 +439,7 @@
 	height: 0;
 	border-left: var(--rhythm) solid transparent;
 	border-right: var(--rhythm) solid transparent;
-	border-bottom: var(--rhythm) solid var(--white);
+	border-bottom: var(--rhythm) solid var(--page-background);
 }
 
 /* The caret tracks the trigger, not the card: centered for a centered card, and
@@ -452,6 +494,18 @@
 	flex-shrink: 0;
 	margin-left: calc(var(--rhythm) * 0.5);
 	margin-right: calc(var(--rhythm) * -0.75);
+	color: #F2C94C;
+}
+
+.group-list-item-unread.encrypted {
+	color: var(--blue50);
+}
+
+/* Dark mode's --blue50 is under 2:1 against the sidebar, so the dot steps up to --blue70 */
+@media (prefers-color-scheme: dark) {
+	.group-list-item-unread.encrypted {
+		color: var(--blue70);
+	}
 }
 
 /* A non-interactive section heading inside a `.popup` menu. */
@@ -525,16 +579,29 @@ textarea.unencrypted-textbox:focus {
    text, to match the unencrypted speech-bubble color. */
 button.success,
 .button.success {
-	background-color: #F2C94C;
-	color: black;
+	background-color: #F2C94C !important;
+	color: black !important;
 }
 
-button.success:hover,
-button.success:focus,
-.button.success:hover,
-.button.success:focus {
-	background-color: #E5B93A;
-	color: black;
+/* qwerty-theme's .success rules carry an ID's weight, so only !important holds the gold (see AGENTS.md) */
+button.success i,
+.button.success i {
+	color: inherit !important;
+}
+
+button.success:not([disabled]):hover,
+button.success:not([disabled]):focus,
+.button.success:not([disabled]):hover,
+.button.success:not([disabled]):focus {
+	background-color: #E5B93A !important;
+	color: black !important;
+}
+
+/* The !important gold would otherwise make a disabled button look live */
+button.success[disabled],
+.button.success[disabled] {
+	opacity: 0.5;
+	cursor: default;
 }
 
 /* Mastodon content markup: ".invisible" hides URL protocol/path fragments inside
@@ -590,6 +657,14 @@ button.success:focus,
 .toggle-container[value="true"] .toggle {
 	background-color: var(--blue50);
 	border-color: var(--blue50);
+}
+
+/* --blue50 turns darker in dark mode, so the "on" track steps up to --blue70 as the global toggle does */
+@media (prefers-color-scheme: dark) {
+	.toggle-container[value="true"] .toggle {
+		background-color: var(--blue70);
+		border-color: var(--blue70);
+	}
 }
 
 .toggle-container .marker {
@@ -673,7 +748,7 @@ button.pressed:focus,
 	pointer-events: none;
 	box-sizing: border-box;
 	padding: 10px 6px;
-	background-color: var(--white);
+	background-color: var(--page-background);
 	border-radius: var(--rhythm);
 	box-shadow: 0 calc(var(--rhythm) * 0.5) calc(var(--rhythm) * 1.5) rgba(0, 0, 0, 0.25);
 	opacity: 0.95;
@@ -707,8 +782,8 @@ button.pressed:focus,
 }
 
 /* Cards sit inside message bubbles whose color varies (gold, blue, or gray), so
-   each card is a self-contained panel with its own neutral background and dark
-   text that stays readable on any bubble color. */
+   each card is a self-contained panel in the page's own background and text
+   colors, which stays readable on any bubble color in either scheme. */
 .message-attachment {
 	display: block;
 	padding: 0;
@@ -716,7 +791,7 @@ button.pressed:focus,
 	border-radius: 8px;
 	overflow: hidden;
 	background-color: var(--page-background);
-	color: var(--black);
+	color: var(--gray100);
 	cursor: pointer;
 	width: 96px;
 	height: 96px;
@@ -745,7 +820,7 @@ button.pressed:focus,
 	gap: 4px;
 	padding: 8px;
 	text-align: center;
-	color: var(--black);
+	color: var(--gray100);
 }
 
 .message-attachment-file > .bi {

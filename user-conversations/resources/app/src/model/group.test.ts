@@ -1,5 +1,5 @@
 import { test, expect, describe } from 'vitest'
-import { NewGroup, filterAndSortGroups, type Group } from "./group"
+import { NewGroup, filterAndSortGroups, groupAccentStyle, groupColor, groupTextColor, type Group, type GroupCodec, type GroupState } from "./group"
 
 // makeGroup builds a Group fixture with just the fields filterAndSortGroups reads.
 function makeGroup(id: string, overrides: Partial<Group> = {}): Group {
@@ -133,5 +133,44 @@ describe("filterAndSortGroups — combined", () => {
 		const before = ids(groups)
 		filterAndSortGroups(groups, [])
 		expect(ids(groups)).toEqual(before)
+	})
+})
+
+describe("groupTextColor and groupAccentStyle", () => {
+
+	// accentGroup builds a Group in the given codec and state
+	function accentGroup(codec: GroupCodec, stateId: GroupState): Group {
+		const group = NewGroup(codec)
+		group.stateId = stateId
+		return group
+	}
+
+	// Each row: codec, state, the accent behind the text, and the text color that must read on it
+	const cases: [GroupCodec, GroupState, string, string][] = [
+		["PLAINTEXT", "ACTIVE", "#F2C94C", "#262626"],
+		["PLAINTEXT", "ARCHIVED", "#F2C94C", "#262626"],
+		["MLS", "ACTIVE", "var(--blue50)", "#ffffff"],
+		["PLAINTEXT", "WELCOME", "var(--gray50)", "#ffffff"],
+		["MLS", "WELCOME", "var(--gray50)", "#ffffff"],
+	]
+
+	test.each(cases)("%s %s: text on %s is %s", (codec, stateId, accent, text) => {
+		const group = accentGroup(codec, stateId)
+		expect(groupColor(group)).toBe(accent)
+		expect(groupTextColor(group)).toBe(text)
+	})
+
+	test.each(cases)("%s %s: the accent style pairs %s with %s for primary buttons", (codec, stateId, accent, text) => {
+		expect(groupAccentStyle(accentGroup(codec, stateId))).toEqual({
+			"--focus-color": accent,
+			"--button-primary-background": accent,
+			"--button-primary-background-hover": `color-mix(in srgb, ${accent}, black 12%)`,
+			"--button-primary-color": text,
+			"--button-primary-color-hover": text,
+		})
+	})
+
+	test("the dark text on gold is a literal, never a palette variable that flips in dark mode", () => {
+		expect(groupTextColor(accentGroup("PLAINTEXT", "ACTIVE"))).not.toMatch(/var\(/)
 	})
 })

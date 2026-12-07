@@ -61,7 +61,7 @@ export function groupIsEncrypted(group: Group | EncryptedGroup): group is Encryp
 // groupColor returns the canonical accent color for a group: gray for a pending
 // (WELCOME) invitation, blue for an encrypted group, and gold for a plaintext
 // group. Returns a CSS color value (a var() reference or a literal), suitable for
-// both `background-color` (avatars) and the `--group-highlight-color` custom
+// both `background-color` (avatars) and the `--focus-color` custom
 // property (focus outlines, accents). Single source of truth for group coloring.
 export function groupColor(group: Group | EncryptedGroup): string {
 
@@ -74,6 +74,39 @@ export function groupColor(group: Group | EncryptedGroup): string {
 	}
 
 	return "#F2C94C"
+}
+
+/** groupTextColor returns the color for text and icons drawn on a group's groupColor */
+export function groupTextColor(group: Group | EncryptedGroup): string {
+
+	// White reads on the gray (pending) and blue (encrypted) accents
+	if (group.stateId == "WELCOME") {
+		return "#ffffff"
+	}
+
+	if (groupIsEncrypted(group)) {
+		return "#ffffff"
+	}
+
+	// IBM Gray 90 as a literal, because --gray90 turns light in dark mode and the gold does not
+	return "#262626"
+}
+
+/** groupAccentStyle returns the custom properties that theme a container to a group's accent */
+export function groupAccentStyle(group: Group | EncryptedGroup): Record<string, string> {
+
+	// The global theme paints primary buttons with --focus-color and qwerty-theme with
+	// --button-primary-background, so both carry the accent
+	const accent = groupColor(group)
+	const textColor = groupTextColor(group)
+
+	return {
+		"--focus-color": accent,
+		"--button-primary-background": accent,
+		"--button-primary-background-hover": `color-mix(in srgb, ${accent}, black 12%)`,
+		"--button-primary-color": textColor,
+		"--button-primary-color-hover": textColor,
+	}
 }
 
 // filterAndSortGroups returns the groups that include EVERY one of the given tags
