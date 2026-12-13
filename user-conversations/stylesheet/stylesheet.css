@@ -74,9 +74,15 @@
 				border: none;
 				border-radius: 0;
 				background-color: transparent;
-				white-space: normal;
-				overflow: visible;
 				line-height: 1em;
+
+				/* qwerty-theme pins the tablist with !important (flex-grow: 0, width: min-content),
+				   which collapses it beside the menu; take the leftover space and scroll if cramped */
+				flex: 1 1 0 !important;
+				width: auto !important;
+				min-width: 0;
+				white-space: nowrap;
+				overflow-x: auto;
 			}
 
 			[role="tablist"] > [role="tab"] {
@@ -90,6 +96,12 @@
 				color: var(--gray80);
 				font-size: 1rem;
 				cursor: pointer;
+
+				/* qwerty-theme caps each tab at 16ch and clips it */
+				flex-shrink: 0;
+				max-width: none;
+				overflow: visible;
+				text-overflow: clip;
 
 				&:not([aria-selected="true"]):hover {
 					color: var(--gray100);
