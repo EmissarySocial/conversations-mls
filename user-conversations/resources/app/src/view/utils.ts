@@ -1,3 +1,4 @@
+import dayjs from "dayjs"
 
 // haltEvent prevents the default behavior of an event and stops its propagation
 export function haltEvent(event: Event) {
@@ -97,3 +98,15 @@ export function formatFileSize(bytes: number): string {
 	return `${Math.round(bytes / Math.pow(1024, i))} ${units[i]}`;
 }
 
+
+// formatTimestamp shows only the time for a date that falls today (in the local
+// time zone), and the full date and time for any other day.
+export function formatTimestamp(date: number, now: number = Date.now()): string {
+	const value = dayjs(date)
+
+	if (value.isSame(now, "day")) {
+		return value.format("h:mm A")
+	}
+
+	return value.format("MMM D, YYYY h:mm A")
+}

@@ -2,9 +2,8 @@ import m, { type Vnode } from "mithril"
 import { type Attachment, type Message, attachmentIcon, attachmentKind } from "../model/message"
 import { ViewController } from "./controller"
 import { type Contact } from "../model/contact"
-import dayjs from "dayjs"
 import type Stream from "mithril/stream"
-import { formatFileSize, isEmoji, synthClick } from "./utils"
+import { formatFileSize, formatTimestamp, isEmoji, synthClick } from "./utils"
 import { blurhashBackgroundStyle } from "../service/blurhash"
 
 type ViewMessageVnode = Vnode<ViewMessageAttrs, ViewMessageState>
@@ -125,7 +124,7 @@ export class ViewMessage {
 								<img src={contact.icon} class="circle margin-right-xs" style="height:1em;" alt="" />
 								{contact.name}
 							</span> {" "}
-							JOINED the conversation at {dayjs(message.createDate).format("h:mm A")}
+							JOINED the conversation at {formatTimestamp(message.createDate)}
 						</div>
 					</div>
 				)
@@ -142,7 +141,7 @@ export class ViewMessage {
 								<img src={contact.icon} class="circle margin-right-xs" style="height:1em;" alt="" />
 								{contact.name}
 							</span> {" "}
-							left the conversation at {dayjs(message.createDate).format("h:mm A")}
+							left the conversation at {formatTimestamp(message.createDate)}
 						</div>
 					</div>
 				)
@@ -359,7 +358,7 @@ export class ViewMessage {
 		const message = vnode.attrs.message
 
 		if (message.history.length == 0) {
-			return <span class="nowrap">{dayjs(message.updateDate).format("hh:mm A")}</span>
+			return <span class="nowrap">{formatTimestamp(message.updateDate)}</span>
 		}
 
 		return (
@@ -369,7 +368,7 @@ export class ViewMessage {
 				onclick={() => vnode.attrs.controller.modal_messageHistory(message.id)}
 				onkeypress={synthClick}>
 				<span class="nowrap text-underline margin-right-xs"><i class="bi bi-clock-history"></i> Edited</span>
-				<span class="nowrap">{dayjs(message.updateDate).format("hh:mm A")}</span>
+				<span class="nowrap">{formatTimestamp(message.updateDate)}</span>
 			</span>
 		)
 	}

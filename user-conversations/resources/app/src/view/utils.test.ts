@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect, describe, vi, afterEach } from 'vitest'
-import { haltEvent, synthClick, keyCode, getFocusElements, isEmoji, formatFileSize } from "./utils"
+import { haltEvent, synthClick, keyCode, getFocusElements, isEmoji, formatFileSize, formatTimestamp } from "./utils"
 
 afterEach(() => {
 	vi.restoreAllMocks()
@@ -195,5 +195,32 @@ describe("formatFileSize", () => {
 
 	test("formats gigabytes", () => {
 		expect(formatFileSize(3 * 1024 * 1024 * 1024)).toBe("3 GB")
+	})
+})
+
+describe("formatTimestamp", () => {
+
+	// Local-time dates, so the tests pass in any time zone.
+	const now = new Date(2026, 11, 13, 9, 30).getTime()
+
+	test("shows only the time for a date earlier today", () => {
+		expect(formatTimestamp(new Date(2026, 11, 13, 0, 5).getTime(), now)).toBe("12:05 AM")
+		expect(formatTimestamp(new Date(2026, 11, 13, 17, 14).getTime(), now)).toBe("5:14 PM")
+	})
+
+	test("shows the full date and time for yesterday", () => {
+		expect(formatTimestamp(new Date(2026, 11, 12, 23, 59).getTime(), now)).toBe("Dec 12, 2026 11:59 PM")
+	})
+
+	test("shows the full date and time for the same day in another year", () => {
+		expect(formatTimestamp(new Date(2025, 11, 13, 9, 30).getTime(), now)).toBe("Dec 13, 2025 9:30 AM")
+	})
+
+	test("shows the full date and time for a future day", () => {
+		expect(formatTimestamp(new Date(2026, 11, 14, 8, 0).getTime(), now)).toBe("Dec 14, 2026 8:00 AM")
+	})
+
+	test("defaults to the current time", () => {
+		expect(formatTimestamp(Date.now())).toMatch(/^\d{1,2}:\d{2} [AP]M$/)
 	})
 })
