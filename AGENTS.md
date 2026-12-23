@@ -70,6 +70,12 @@ rolled back): published KeyPackages are single-use, rotated, and remote, so that
 rotated key and legitimate members. Bindings are instead registered when a key is known-fresh —
 from fetched (KP2-validated) KeyPackages in `addGroupMembers`, from the ratchet tree in
 `#registerGroupBindings` before each `processMessage`, and for self at construction / on rotation.
+A key that arrives in a Commit cannot be registered beforehand, because the Commit is encrypted, so
+`processMessage` runs with `forReceivedMessages()`: an unknown key is accepted on the word of the
+member who added it, and a key bound to someone else is still rejected. Refusing the key instead
+leaves this device an epoch behind the group for good. `commitLeavesAreTrusted()` then checks the
+result: only a member's KeyPackage add may bring in a new identity, and an existing leaf keeps its
+actor. Commits from outside the group are rejected.
 Joining from a Welcome runs under `withBootstrap` (trust-on-first-use; the Welcome's authenticity
 is established by the private-key match) because ts-mls validates the encrypted tree during the
 `joinGroup` call. The rolled-back network-lookup version (`service/authService.ts`,
