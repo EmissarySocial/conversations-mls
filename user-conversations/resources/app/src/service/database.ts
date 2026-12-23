@@ -58,6 +58,19 @@ interface Schema extends DBSchema {
 
 type callbackFunction = () => void
 
+// Replaced KeyPackages are kept for 7 days, to cover Welcomes that were sent before the replacement was published
+const REPLACED_KEYPACKAGE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000
+
+// replacedKeyPackageId returns the database key for a KeyPackage that is no longer current
+function replacedKeyPackageId(checksum: string): string {
+	return "replaced:" + checksum
+}
+
+// replacedKeyPackageIsStale returns TRUE if a KeyPackage was replaced too long ago to be worth keeping
+export function replacedKeyPackageIsStale(record: DBKeyPackage, now: number): boolean {
+	return record.replacedDate != undefined && record.replacedDate + REPLACED_KEYPACKAGE_LIFETIME_MS < now
+}
+
 export async function NewIndexedDB(actorId: string): Promise<IDBPDatabase<Schema>> {
 	return await openDB<Schema>(actorId, 3, {
 		// idb's openDB awaits an async upgrade callback within the upgrade
@@ -334,8 +347,38 @@ export class Database implements IDatabase {
 		return record
 	}
 
-	async deleteKeyPackage() {
-		await this.#db.delete("keyPackage", "self")
+	// replacedKeyPackages returns the KeyPackages that are no longer current, but are still being kept
+	async replacedKeyPackages() {
+		const records = await this.#db.getAll("keyPackage")
+		return records.filter(record => record.id != "self" && !replacedKeyPackageIsStale(record, Date.now()))
+	}
+
+	// replaceKeyPackage retires the current KeyPackage, and removes the ones that were retired too long ago.
+	async replaceKeyPackage() {
+
+		const transaction = this.#db.transaction("keyPackage", "readwrite")
+
+		for (const record of await transaction.store.getAll()) {
+
+			// Move the current KeyPackage to its own record, so a Welcome that is still on its way can use it
+			if (record.id == "self") {
+				await transaction.store.put({ ...record, id: replacedKeyPackageId(record.checksum), replacedDate: Date.now() })
+				await transaction.store.delete("self")
+				continue
+			}
+
+			// Remove KeyPackages that were replaced too long ago
+			if (replacedKeyPackageIsStale(record, Date.now())) {
+				await transaction.store.delete(record.id)
+			}
+		}
+
+		await transaction.done
+	}
+
+	// deleteReplacedKeyPackage removes a replaced KeyPackage once it has been used
+	async deleteReplacedKeyPackage(checksum: string) {
+		await this.#db.delete("keyPackage", replacedKeyPackageId(checksum))
 	}
 
 	/////////////////////////////////////////////
