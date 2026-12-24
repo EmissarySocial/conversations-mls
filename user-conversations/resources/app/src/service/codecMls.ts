@@ -358,6 +358,22 @@ export class CodecMls implements ICodec {
 	// Returns "" because the server-assigned ID belongs to the MLS envelope, not the inner message.
 	async sendActivity(group: EncryptedGroup, activity: Activity): Promise<string> {
 
+		const message = await this.#encryptActivity(group, activity)
+
+		// send the activity to all group members
+		await this.#sendMlsMessage(
+			group,
+			vocab.ObjectTypeMlsPrivateMessage,
+			activity.getArrayOfString("as", vocab.PropertyTo),
+			message,
+		)
+
+		return ""
+	}
+
+	// #encryptActivity encodes an Activity as an MLS message and saves the group state that follows from it.
+	async #encryptActivity(group: EncryptedGroup, activity: Activity): Promise<MlsMessage> {
+
 		// Encrypt the message using MLS
 		const messageText = activity.toJSON()
 		const messageBytes = encodeText(messageText)
@@ -376,15 +392,7 @@ export class CodecMls implements ICodec {
 		// save the updated group
 		await this.#database.saveGroup(group)
 
-		// send the activity to all group members
-		await this.#sendMlsMessage(
-			group,
-			vocab.ObjectTypeMlsPrivateMessage,
-			activity.getArrayOfString("as", vocab.PropertyTo),
-			applicationMessage.message,
-		)
-
-		return ""
+		return applicationMessage.message
 	}
 
 	// #sendMlsMessage is a private method that sends an MLS message via the user's ActivityPub outbox
@@ -659,6 +667,7 @@ export class CodecMls implements ICodec {
 		// its group save (advancing MLS state) completes before the controller updates
 		// the group's lastMessage — otherwise a late-landing acknowledgement save would
 		// clobber the freshly-received message's preview with the previous value.
+		// It does not wait for the network, see #maybeSendAcknowledgement.
 		await this.#maybeSendAcknowledgement(group, result)
 
 		// Continue processing the message in the controller.
@@ -673,13 +682,19 @@ export class CodecMls implements ICodec {
 		}
 
 		// Acknowledge successful message received
-		await this.sendActivity(group, new Activity({
+		const recipients = [activity.actorId()]
+		const message = await this.#encryptActivity(group, new Activity({
 			actor: this.#actor.id(),
 			type: vocab.ActivityTypeAcknowledge,
-			to: [activity.actorId()],
+			to: recipients,
 			object: activity.objectId(),
 			context: group.id,
 		}))
+
+		// RULE: Do not await delivery, or let it throw. The key for the received message is already
+		// used up, so if the controller does not get to save the message now, a retry can't decrypt it.
+		this.#sendMlsMessage(group, vocab.ObjectTypeMlsPrivateMessage, recipients, message)
+			.catch(error => console.error("Unable to send Acknowledge", error))
 	}
 
 	#processMessageCallback(message: incomingMessage, group: EncryptedGroup): IncomingMessageAction {
