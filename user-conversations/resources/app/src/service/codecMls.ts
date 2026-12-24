@@ -15,7 +15,7 @@ import { type ICodec, type IController, type IDatabase, type IDelivery, type IDi
 
 import { uint8ArrayEqual, uint8ArraysContain, base64ToUint8Array } from "./utils"
 import { keyPackageIsExpired, keyPackageIdentity } from "./cryptography"
-import { CredentialBindings } from "./credentialBindings"
+import { CredentialBindings, commitLeavesAreTrusted } from "./credentialBindings"
 import { algorithms, CIPHER_X25519_AES128 } from "./algorithms"
 
 // MLS service encrypts/decrypts messages using the MLS protocol.
@@ -591,7 +591,7 @@ export class CodecMls implements ICodec {
 		let decodedMessage: Awaited<ReturnType<typeof processMessage>>
 
 		decodedMessage = await processMessage({
-			context: this.#context(),
+			context: { ...this.#context(), authService: this.#authService.forReceivedMessages() },
 			state: group.clientState,
 			message: mlsMessage,
 			callback: (message) => {
@@ -604,6 +604,11 @@ export class CodecMls implements ICodec {
 			if (decodedMessage.actionTaken == "reject") {
 				return undefined
 			}
+		}
+
+		// SECURITY: A Commit may add members, but it may not give an existing leaf to another actor.
+		if (!commitLeavesAreTrusted(group.clientState.ratchetTree, decodedMessage.newState.ratchetTree)) {
+			throw new Error("CodecMls.receiveActivity: Commit changes the identity of a group member")
 		}
 
 		// Fall through means the message is accepted. Apply the new state to the group.
@@ -685,7 +690,10 @@ export class CodecMls implements ICodec {
 	#processMessageCallback(message: incomingMessage, group: EncryptedGroup): IncomingMessageAction {
 
 		if (message.kind == "commit") {
-			return "accept"
+
+			// RULE: Only group members can commit. An external Commit adds its own sender, so there
+			// is no member whose word we could take for the new key.
+			return (message.senderLeafIndex == undefined) ? "reject" : "accept"
 		}
 
 		const proposal = message.proposal.proposal as DefaultProposal

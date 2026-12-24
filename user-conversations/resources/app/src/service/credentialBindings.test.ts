@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { type Credential } from 'ts-mls'
-import { CredentialBindings } from './credentialBindings'
+import { type Credential, nodeTypes } from 'ts-mls'
+import { CredentialBindings, commitLeavesAreTrusted } from './credentialBindings'
 
 // CredentialBindings is the MLS AuthenticationService. ts-mls has already proven the signature
 // key controls the leaf before calling validateCredential, so these tests cover the identity↔key
@@ -96,4 +96,33 @@ test('bootstrap mode is restored to strict after withBootstrap, even on throw', 
 
 	// Strict again: an unknown key is rejected.
 	expect(await store.validateCredential(basicCredential(ALICE), KEY_B)).toBe(false)
+})
+
+test('a received message may bring an unknown key, but not one bound to someone else', async () => {
+	const store = new CredentialBindings()
+	store.register(KEY_A, ALICE)
+	const received = store.forReceivedMessages()
+
+	expect(await received.validateCredential(basicCredential(ALICE), KEY_A)).toBe(true)
+	expect(await received.validateCredential(basicCredential(MALLORY), KEY_A)).toBe(false)
+	expect(await received.validateCredential(basicCredential(MALLORY), KEY_B)).toBe(true)
+	expect(await received.validateCredential(basicCredential(''), KEY_B)).toBe(false)
+
+	// Accepting a key does not record it, so strict validation still refuses it
+	expect(await store.validateCredential(basicCredential(MALLORY), KEY_B)).toBe(false)
+})
+
+// leaf builds a ratchet-tree leaf node for the actor
+function leaf(identity: string, leafNodeSource: number) {
+	return { nodeType: nodeTypes.leaf, leaf: { credential: basicCredential(identity), leafNodeSource } }
+}
+
+test.each([
+	{ name: 'accepts an added KeyPackage', before: [leaf(ALICE, 1)], after: [leaf(ALICE, 1), undefined, leaf(MALLORY, 1)], trusted: true },
+	{ name: 'accepts a new key for the same actor', before: [leaf(ALICE, 1)], after: [leaf(ALICE, 3)], trusted: true },
+	{ name: 'accepts a removed member', before: [leaf(ALICE, 1), undefined, leaf(MALLORY, 1)], after: [leaf(ALICE, 3), undefined, undefined], trusted: true },
+	{ name: 'rejects a member who becomes another actor', before: [leaf(MALLORY, 1)], after: [leaf(ALICE, 3)], trusted: false },
+	{ name: 'rejects a new leaf that is not from a KeyPackage', before: [leaf(ALICE, 1)], after: [leaf(ALICE, 1), undefined, leaf(MALLORY, 3)], trusted: false },
+])('commitLeavesAreTrusted $name', ({ before, after, trusted }) => {
+	expect(commitLeavesAreTrusted(before as any, after as any)).toBe(trusted)
 })

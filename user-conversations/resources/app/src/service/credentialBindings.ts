@@ -1,4 +1,4 @@
-import { type AuthenticationService, type Credential, type CredentialBasic, defaultCredentialTypes } from "ts-mls"
+import { type AuthenticationService, type ClientState, type Credential, type CredentialBasic, defaultCredentialTypes, leafNodeSources, nodeTypes } from "ts-mls"
 
 import { uint8ArrayToBase64 } from "./utils"
 
@@ -81,6 +81,27 @@ export class CredentialBindings implements AuthenticationService {
 		}
 	}
 
+	// forReceivedMessages returns the AuthenticationService to use while processing a message from a
+	// group member. It accepts a key that is not on record, because a Commit can add a new device or
+	// member and it is encrypted, so the key cannot be registered beforehand. A CONFLICTING known
+	// binding is still rejected. The caller MUST check the result with commitLeavesAreTrusted().
+	forReceivedMessages(): AuthenticationService {
+		return {
+			validateCredential: async (credential: Credential, signaturePublicKey: Uint8Array): Promise<boolean> => {
+
+				if (credentialIdentity(credential) == "") {
+					return false
+				}
+
+				if (!this.#bindings.has(uint8ArrayToBase64(signaturePublicKey))) {
+					return true
+				}
+
+				return await this.validateCredential(credential, signaturePublicKey)
+			}
+		}
+	}
+
 	// validateCredential is the ts-mls hook. It returns TRUE iff the credential is a basic
 	// credential whose asserted identity matches the identity we have on record for this
 	// (already-signature-verified) signature key. During a bootstrap join, an unknown key is
@@ -116,4 +137,39 @@ export class CredentialBindings implements AuthenticationService {
 
 		return bound == asserted
 	}
+}
+
+// credentialIdentity returns the actor identity in a "basic" credential, or "" for any other kind.
+function credentialIdentity(credential: Credential): string {
+
+	if (credential.credentialType != defaultCredentialTypes.basic) {
+		return ""
+	}
+
+	return new TextDecoder().decode((credential as CredentialBasic).identity)
+}
+
+// commitLeavesAreTrusted returns TRUE if every key that a Commit brought into the group's ratchet
+// tree arrived in a way we accept: a member added a KeyPackage (trusted on that member's word, as
+// the creator's is in a Welcome), or a member changed the key in their own leaf and is still the
+// same actor.
+export function commitLeavesAreTrusted(before: ClientState["ratchetTree"], after: ClientState["ratchetTree"]): boolean {
+
+	return after.every((node, index) => {
+
+		// Parent nodes and blank nodes carry no identity
+		if (node?.nodeType != nodeTypes.leaf) {
+			return true
+		}
+
+		// New devices and new members arrive with the leaf from their KeyPackage
+		if (node.leaf.leafNodeSource == leafNodeSources.key_package) {
+			return true
+		}
+
+		// Any other leaf belongs to a member who was already here, under the same identity
+		const previous = before[index]
+		return previous?.nodeType == nodeTypes.leaf &&
+			credentialIdentity(previous.leaf.credential) == credentialIdentity(node.leaf.credential)
+	})
 }
