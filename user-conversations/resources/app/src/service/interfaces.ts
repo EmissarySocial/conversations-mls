@@ -82,7 +82,9 @@ export interface IDatabase {
 	// KeyPackage methods
 	loadKeyPackage(): Promise<DBKeyPackage | undefined>
 	saveKeyPackage(dbKeyPackage: DBKeyPackage): Promise<DBKeyPackage>
-	deleteKeyPackage(): Promise<void>
+	replacedKeyPackages(): Promise<DBKeyPackage[]>
+	replaceKeyPackage(): Promise<void>
+	deleteReplacedKeyPackage(checksum: string): Promise<void>
 
 	// Message methods
 	allMessages(groupId: string): Promise<Message[]>

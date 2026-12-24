@@ -14,4 +14,5 @@ export type DBKeyPackage = {
 	checksum: string // base64 SHA-256 of the leaf signature public key; emojiKey renders its first ten bytes
 	emojiKey: EmojiKey[]
 	createDate: number
+	replacedDate?: number // when a newer KeyPackage replaced this one; unset for the current KeyPackage
 }

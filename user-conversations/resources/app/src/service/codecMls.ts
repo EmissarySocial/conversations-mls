@@ -1,5 +1,5 @@
 // MLS functions and types
-import { bytesToBase64, nodeTypes, type DefaultProposal, type IncomingMessageAction, type LeafIndex, type ProposalRemove, type ProposalWithSender, createProposal, defaultCredentialTypes, createApplicationMessage, createCommit, createGroup, decode, defaultProposalTypes, encode, getGroupMembers, joinGroup, mlsMessageDecoder, mlsMessageEncoder, processMessage, wireformats, zeroOutUint8Array, type CiphersuiteImpl, type ClientState, type CredentialBasic, type KeyPackage, type MlsContext, type MlsMessage, type MlsPublicMessage, type MlsPrivateMessage, type MlsWelcomeMessage, type Proposal, type PrivateKeyPackage } from "ts-mls"
+import { bytesToBase64, nodeTypes, type DefaultProposal, type IncomingMessageAction, type LeafIndex, type ProposalRemove, type ProposalWithSender, createProposal, defaultCredentialTypes, createApplicationMessage, createCommit, createGroup, decode, defaultProposalTypes, encode, getGroupMembers, joinGroup, makeKeyPackageRef, mlsMessageDecoder, mlsMessageEncoder, processMessage, wireformats, zeroOutUint8Array, type CiphersuiteImpl, type ClientState, type CredentialBasic, type KeyPackage, type MlsContext, type MlsMessage, type MlsPublicMessage, type MlsPrivateMessage, type MlsWelcomeMessage, type Welcome, type Proposal, type PrivateKeyPackage } from "ts-mls"
 
 // ActivityPub Types
 import { Actor } from "../as/actor"
@@ -10,6 +10,7 @@ import * as vocab from "../as/vocab"
 // Application Types
 import { type EncryptedGroup, type Group, NewGroup, groupIsEncrypted } from "../model/group"
 import { type Message, attachmentToDocument } from "../model/message"
+import { type DBKeyPackage } from "../model/db-keypackage"
 
 import { type ICodec, type IController, type IDatabase, type IDelivery, type IDirectory } from "./interfaces"
 
@@ -480,6 +481,18 @@ export class CodecMls implements ICodec {
 	// decodeMessage_Welcome processes MLS "Welcome" messages that add this user to a new group.
 	async #receiveActivity_Welcome(activity: Activity, message: MlsWelcomeMessage): Promise<void> {
 
+		// Find the KeyPackage that this Welcome was made with
+		const isCurrent = await this.#welcomeMatches(message.welcome, this.#publicKeyPackage)
+		const keyPackage = isCurrent
+			? { publicKeyPackage: this.#publicKeyPackage, privateKeyPackage: this.#privateKeyPackage }
+			: await this.#findReplacedKeyPackage(message.welcome)
+
+		// If there isn't one, then this Welcome wasn't intended for this device, so just quit.
+		if (keyPackage == undefined) {
+			console.warn("Welcome message does not match any KeyPackage on this device")
+			return
+		}
+
 		let clientState: ClientState
 
 		try {
@@ -490,20 +503,18 @@ export class CodecMls implements ICodec {
 			clientState = await this.#authService.withBootstrap(() => joinGroup({
 				context: this.#context(),
 				welcome: message.welcome,
-				keyPackage: this.#publicKeyPackage,
-				privateKeys: this.#privateKeyPackage,
+				keyPackage: keyPackage.publicKeyPackage,
+				privateKeys: keyPackage.privateKeyPackage,
 			}))
 
 		} catch (error) {
-			// Errors mean that the private keys probably don't match, so
-			// this welcome wasn't intended for this device, so just quit.
 			console.error("Unable to process welcome message", error)
 			return
 		}
 
 		// RULE: Require that the private key signatures match before proceeding.
 		// This guarantees that the welcome message was encrypted for THIS device.
-		if (!uint8ArrayEqual(clientState.signaturePrivateKey, this.#privateKeyPackage.signaturePrivateKey)) {
+		if (!uint8ArrayEqual(clientState.signaturePrivateKey, keyPackage.privateKeyPackage.signaturePrivateKey)) {
 			return
 		}
 
@@ -528,8 +539,35 @@ export class CodecMls implements ICodec {
 		// Save the group to the database
 		await this.#database.saveGroup(encryptedGroup)
 
-		// Cycle the KeyPackage
-		await this.#cycleKeyPackages()
+		// If the current KeyPackage was used, then cycle it
+		if (isCurrent) {
+			await this.#cycleKeyPackages()
+		}
+
+		// A KeyPackage is only good for one Welcome, so do not keep the private keys for this one
+		const used = await this.#findReplacedKeyPackage(message.welcome)
+		if (used != undefined) {
+			await this.#database.deleteReplacedKeyPackage(used.checksum)
+		}
+	}
+
+	// #findReplacedKeyPackage returns the replaced KeyPackage that a Welcome was made with,
+	// or undefined if this device is not keeping it.
+	async #findReplacedKeyPackage(welcome: Welcome): Promise<DBKeyPackage | undefined> {
+
+		for (const keyPackage of await this.#database.replacedKeyPackages()) {
+			if (await this.#welcomeMatches(welcome, keyPackage.publicKeyPackage)) {
+				return keyPackage
+			}
+		}
+
+		return undefined
+	}
+
+	// #welcomeMatches returns TRUE if the Welcome was made with the provided KeyPackage
+	async #welcomeMatches(welcome: Welcome, keyPackage: KeyPackage): Promise<boolean> {
+		const ref = await makeKeyPackageRef(keyPackage, this.#cipherSuite.hash)
+		return welcome.secrets.some(secret => uint8ArrayEqual(secret.newMember, ref))
 	}
 
 	// decodeMessage_PrivateMessage processes incoming MLS "Private Messages" that contain encrypted

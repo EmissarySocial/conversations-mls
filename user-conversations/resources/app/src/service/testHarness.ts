@@ -64,7 +64,9 @@ export class FakeDatabase implements IDatabase {
 	// KeyPackages
 	async loadKeyPackage(): Promise<DBKeyPackage | undefined> { return undefined }
 	async saveKeyPackage(dbKeyPackage: DBKeyPackage): Promise<DBKeyPackage> { return dbKeyPackage }
-	async deleteKeyPackage(): Promise<void> { }
+	async replacedKeyPackages(): Promise<DBKeyPackage[]> { return [] }
+	async replaceKeyPackage(): Promise<void> { }
+	async deleteReplacedKeyPackage(_checksum: string): Promise<void> { }
 
 	// Messages
 	async allMessages(groupId: string): Promise<Message[]> {

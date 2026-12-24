@@ -664,7 +664,9 @@ export class Controller {
 
 		// If there is no valid KeyPackage for this device, then create a new one
 		if (shouldCreateKeyPackage) {
-			await this.#database.deleteKeyPackage()
+			// Keep the private half of the old KeyPackage, because the inbox has not been read yet
+			// and may hold a Welcome that was made with it.
+			await this.#database.replaceKeyPackage()
 			await this.createOrUpdateKeyPackage()
 		}
 	}
@@ -710,6 +712,9 @@ export class Controller {
 		} else {
 			await this.#directory.updateKeyPackage(dbKeyPackage)
 		}
+
+		// Keep the KeyPackage that this one replaces, for Welcomes that are already on their way
+		await this.#database.replaceKeyPackage()
 
 		// Save to the local database and return
 		return await this.#database.saveKeyPackage(dbKeyPackage)
